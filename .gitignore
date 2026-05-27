@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Editors
+.idea/
+.vscode/
+
+# Build / package artifacts
+*.zip
+*.tar.gz
+*.tgz
+
+# Temp files
+*.tmp
+*.swp

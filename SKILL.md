@@ -1,18 +1,18 @@
 ---
 name: backend-code-cr-ut-bloat
-description: Generates and runs unit tests for backend Go/Python code while also performing code review and bloat inspection. Use when the user provides code snippets or file paths and wants automated test generation, test execution results, bug review, logic risk analysis, or unnecessary complexity diagnosis.
+description: 对 Go/Python 服务端代码执行代码审查、服务端 QA 风险专检、单测生成与执行、臃肿度分析，并输出带风险标签、P0-P3 优先级、待确认风险区和建议补测清单的结构化报告。适用于 review 后端代码、补单测、分析测试失败、排查幂等/并发/配置/奖励安全/状态机等风险或判断实现是否过重。
 author: 张磊斌
 ---
 
-# Backend code CR, unit test generation, and bloat review
+# Backend code CR, QA risk inspection, unit test generation, and bloat review
 
-对服务端 Go / Python 代码执行一个统一动作：**三合一质量诊断**。
+对服务端 Go / Python 代码执行一个统一动作：**三合一质量诊断 + 服务端 QA 风险专检**。
 
-这个 Skill 只处理以下一类任务：
-- 对目标代码做代码 CR
-- 为目标代码生成单测
-- 执行生成后的单测并汇总结果
-- 判断代码是否臃肿
+这个 Skill 的目标不是输出泛泛而谈的 CR 意见，而是围绕后端真实痛点给出可落地结果：
+- 读代码时快速识别逻辑风险和服务端隐患
+- 生成最小必要单测并尽量执行
+- 把“建议补测”展开成具体 case 清单
+- 识别不必要复杂度，避免 CR 只停留在风格层面
 
 ## When to use
 
@@ -22,6 +22,7 @@ author: 张磊斌
 - 用户要求查看测试通过情况、失败原因、修复建议
 - 用户要求判断代码是否存在过度抽象、重复逻辑、函数过长或不必要复杂度
 - 用户提供代码片段、单个文件路径或少量相关文件路径，希望输出结构化报告
+- 用户希望重点看服务端风险，如幂等、频控、并发竞态、配置缺失、奖励安全、状态机流转
 
 ## When NOT to use
 
@@ -38,34 +39,82 @@ language: go | python | auto
 input_type: code_snippet | file_path
 targets: string[]
 execution_goal: review_and_test | review_only | test_only | bloat_only
+analysis_mode: fast | standard | deep
 ```
 
 输入规则：
 - `language` 未指定时，优先根据文件后缀或代码语法自动判断。
 - `targets` 可为代码片段、单个文件路径，或同一模块下的少量相关文件路径。
 - 默认 `execution_goal=review_and_test`，即输出完整三维结果。
-- 如果用户只给代码片段且无法形成可运行工程，上述“单测生成”允许完成，但“单测执行”可能无法真正落地，必须在结果中明确说明阻塞原因。
+- 默认 `analysis_mode=standard`。
+- 如果用户只给代码片段且无法形成可运行工程，允许完成 CR、补测建议与测试生成，但必须明确说明为什么当前无法执行测试。
+
+## Analysis mode
+
+### fast
+用于快速排风险，适合时间紧、只想先看结论的场景。
+- 收敛读取范围，只看目标文件和最少量直接上下文
+- 优先输出高价值风险、阻塞项和最关键补测 case
+- 单测以最小必要 case 为主，无法执行时直接说明阻塞点
+
+### standard
+默认模式，适合大多数日常 CR / 补测任务。
+- 完整执行 CR → 单测生成与执行 → 臃肿检查
+- 输出风险标签、优先级、待确认风险区、分析边界声明
+- 给出建议补测清单，但数量保持收敛
+
+### deep
+用于核心链路、事故复盘、高风险策略、奖励/状态/并发类逻辑。
+- 在 standard 基础上，强化服务端 QA 风险专检
+- 必须补充待确认风险区、分析边界声明、具体补测 case
+- 重点展开幂等、频控、并发竞态、配置缺失、奖励安全、状态机流转
+- 若证据不足，不要强行下结论，要把高风险未证伪区域写入“待确认风险区”
 
 ## Output
 
-始终输出以下结构；如果用户明确只要其中一项，可只保留对应章节。
+始终输出以下结构；如果用户明确只要其中一项，可只保留对应章节，但要保留分析边界声明和待确认风险区。
 
 ```markdown
 # 三合一代码检查报告
 
+## 0、分析背景
+- 分析模式：fast / standard / deep
+- 分析目标：...
+- 分析边界声明：...
+- 待确认风险区：...
+
 ## 一、代码 CR
+### 结论
 - 总体结论：通过 / 有风险 / 高风险
 - 核心问题数：N
-- 具体问题：...
+- 最高优先级：P0 / P1 / P2 / P3
+
+### 发现的问题
+1. [P1][风险标签：幂等 / 配置] 标题
+   - 位置：...
+   - 问题：...
+   - 风险：...
+   - 修复建议：...
 
 ## 二、单测生成与执行
+### 结论
 - 生成结果：成功 / 部分成功 / 失败
 - 执行结果：全部通过 / 部分失败 / 无法执行
-- 生成的测试文件：...
-- 通过的用例：...
-- 失败的用例：...
-- 失败原因：...
-- 修复建议：...
+- 测试文件：...
+
+### 通过的测试
+...
+
+### 失败的测试
+...
+
+### 建议补测清单
+1. case 名称
+   - 优先级：P0 / P1 / P2 / P3
+   - 风险标签：幂等 / 并发 / 配置 / 状态机 ...
+   - 输入条件：...
+   - 预期结果：...
+   - 补测原因：...
 
 ## 三、臃肿检查
 - 臃肿程度：低 / 中 / 高
@@ -73,8 +122,9 @@ execution_goal: review_and_test | review_only | test_only | bloat_only
 - 具体问题：...
 
 ## 四、综合建议
-- 优先处理项
-- 是否建议继续补测 / 重构
+- 立即处理项：...
+- 下一轮补测重点：...
+- 是否建议继续补测 / 重构：...
 ```
 
 ## Steps
@@ -84,6 +134,7 @@ execution_goal: review_and_test | review_only | test_only | bloat_only
 - 确认用户提供了代码片段或文件路径。
 - 若输入为空、路径不存在、代码不完整到无法判断语言，直接报错并说明缺少什么。
 - 若只给一个文件路径，允许补充读取同目录测试文件和最少量直接依赖文件。
+- 若用户未指定 `analysis_mode`，默认使用 `standard`。
 
 ### Step 2: Identify scope and language
 
@@ -91,44 +142,58 @@ execution_goal: review_and_test | review_only | test_only | bloat_only
 - `.py` 识别为 Python。
 - 无扩展名时按代码语法识别，并在报告中写明假设。
 - 收敛范围，只围绕用户指定代码与直接相关测试上下文工作，不做无限扩散。
+- 如果是 `fast` 模式，优先限制在目标文件 + 同目录测试文件 + 一层直接依赖。
 
 ### Step 3: Execute code review
 
-- 读取 references/code-review-checklist.md。
+- 读取 `references/code-review-checklist.md`。
+- 读取 `references/qa-risk-special-inspection.md`。
 - 检查逻辑正确性、错误处理、安全风险、边界条件、资源使用、并发风险与可读性。
-- 每条问题都输出：位置、问题、风险、建议优先级、修复建议。
+- 强化服务端 QA 风险专检：幂等、频控、并发竞态、配置缺失、奖励安全、状态机流转。
+- 每条问题都输出：位置、问题、风险标签、优先级、修复建议。
+- 若证据不足，使用“待确认风险区”表达，不要把猜测写成确定结论。
 
 ### Step 4: Generate unit tests
 
-- 读取 references/unit-test-generation-and-run.md。
+- 读取 `references/unit-test-generation-and-run.md`。
 - 目标是为核心分支、异常路径、边界场景生成可执行单测。
 - 优先生成最小可运行测试，不做无意义的大而全测试。
 - 只新增或修改测试文件；不要修改业务代码。
 - 生成前先识别：目标函数、关键分支、错误分支、边界输入、依赖点。
 - 生成后的测试代码必须尽量直观、可读、易排查。
+- `deep` 模式下，优先补服务端风险 case，而不是只补 happy path。
 
 ### Step 5: Execute generated tests
 
 - 使用 `scripts/detect_test_command.py` 推断建议测试命令。
 - 如果脚本成功返回命令，按其建议执行。
-- 如果脚本无法判断，则按 references/unit-test-generation-and-run.md 中的兜底规则执行。
+- 如果脚本无法判断，则按 `references/unit-test-generation-and-run.md` 中的兜底规则执行。
 - 执行结果以工具输出为准，不要主观猜测。
 
-### Step 6: Summarize test results
+### Step 6: Summarize test results and gaps
 
-- 读取 references/test-report-format.md。
+- 读取 `references/test-report-format.md`。
+- 读取 `references/unit-test-checklist.md`。
 - 明确列出：
   - 哪些测试生成成功
   - 哪些测试执行通过
   - 哪些测试执行失败
   - 失败原因属于测试代码问题、环境问题，还是暴露了业务代码缺陷
 - 若失败，必须给出修复建议。
+- 若存在覆盖缺口，不只写“建议补测”，而是输出“建议补测清单”，明确 case、输入条件、预期结果、补测原因、优先级和风险标签。
 
 ### Step 7: Execute bloat inspection
 
-- 读取 references/bloat-checklist.md。
+- 读取 `references/bloat-checklist.md`。
 - 判断是否存在过度抽象、函数过长、嵌套过深、重复逻辑、不必要复杂度。
 - 只把“没有必要的复杂度”判定为臃肿；真实业务复杂度不要误判。
+- 涉及幂等、防重、奖励安全、状态保护的必要保护逻辑时，避免误判为臃肿。
+
+### Step 8: Summarize final recommendations
+
+- 汇总高优先级风险、测试结果、补测建议和臃肿问题。
+- 明确哪些项应立即修、哪些项可放入下一轮补测或重构。
+- 保留“分析边界声明”和“待确认风险区”，避免报告给人虚假确定性。
 
 ## On failure
 
@@ -136,12 +201,15 @@ execution_goal: review_and_test | review_only | test_only | bloat_only
 - 如果单测已生成但无法执行：保留生成结果，并明确说明阻塞原因，例如缺少依赖、工程不可运行、只提供了代码片段。
 - 如果单测执行失败：列出失败测试、失败日志摘要、失败归因和修复建议。
 - 如果无法判断是测试问题还是业务代码问题：保守表述为“当前更像测试或环境问题，需进一步确认”。
+- 如果只完成了 `fast` 模式的快速风险识别，要明确说明尚未覆盖的分析边界。
 
 ## 目录与资源使用
 
 - 主说明：`SKILL.md`
 - 代码 CR 清单：`references/code-review-checklist.md`
+- 服务端 QA 风险专检：`references/qa-risk-special-inspection.md`
 - 单测生成与执行规范：`references/unit-test-generation-and-run.md`
+- 单测补测检查清单：`references/unit-test-checklist.md`
 - 测试报告格式：`references/test-report-format.md`
 - 臃肿检查清单：`references/bloat-checklist.md`
 - 测试命令探测脚本：`scripts/detect_test_command.py`
@@ -149,9 +217,12 @@ execution_goal: review_and_test | review_only | test_only | bloat_only
 
 ## 执行约束
 
-- 默认先 CR，再单测生成与执行，最后做臃肿检查。
+- 默认顺序：先 CR，再单测生成与执行，最后做臃肿检查。
 - 单测阶段只允许修改测试文件。
-- 生成单测时优先覆盖：主流程、错误流程、边界条件。
+- 生成单测时优先覆盖：主流程、错误流程、边界条件、服务端关键风险。
 - 输出时先给结论，再展开细节。
 - 没发现问题也要明确写“当前未发现明显问题”。
+- 每个问题尽量附风险标签与优先级，优先级使用 `P0-P3`。
+- `P0` 仅用于资金安全、状态错乱、重复发奖、严重并发问题、重大配置事故等高危风险。
+- `P1` 用于明确业务风险但影响可控的缺陷；`P2/P3` 用于一般问题和优化建议。
 - 若用户明确只需要某一部分结果，可裁剪输出，但不要改写其他流程定义。
