@@ -253,7 +253,7 @@ backend-code-cr-ut-bloat/
 │   └── unit-test-generation-and-run.md
 ├── assets/
 │   └── report-template.md
-└── .aime/
+└── agent-runtime/
 ```
 
 ---
